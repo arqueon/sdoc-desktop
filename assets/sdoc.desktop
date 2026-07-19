@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SmallDocs
+Comment=Abrir Markdown con SmallDocs (bridge editable)
+Exec={{HOME}}/.local/bin/sdoc-open %f
+Icon=text-markdown
+Terminal=false
+MimeType=text/markdown;text/x-markdown;
+Categories=Utility;TextTools;
+NoDisplay=true

@@ -1,0 +1,12 @@
+[Unit]
+Description=SmallDocs library agent (índice loopback, puerto 47843)
+# Instalado por el kit sdoc-desktop. Corre el wrapper headless (enmascara
+# xdg-open y $BROWSER); el navegador se conecta al abrir smalldocs.org/library.
+
+[Service]
+ExecStart=%h/.local/bin/sdoc-open
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
