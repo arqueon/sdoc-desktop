@@ -4,7 +4,7 @@ Installable kit that integrates the [`sdoc` (SmallDocs)](https://smalldocs.org)
 CLI with a Linux session: an always-alive library agent (user systemd service),
 `.md` files opening in an editable bridge from the file manager, a helper to
 embed local images, and the delivery convention written into the AI agents'
-config files (Claude Code, Codex, Gemini CLI, opencode).
+config files (Claude Code, Codex, Gemini CLI, opencode, Kimi Code).
 
 ## Install
 
@@ -27,7 +27,7 @@ written there and symlinked; otherwise copied directly).
 | `sdoc-embed-images` | `~/.local/bin/` | Embeds a markdown file's local images as data URIs |
 | `sdoc-library.service` | `~/.config/systemd/user/` | Library agent with `Restart=on-failure` (enabled + started) |
 | `sdoc.desktop` | `~/.local/share/applications/` | Default handler for `text/markdown` → editable bridge |
-| Convention block | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` | How agents deliver documents via sdoc (versioned `sdoc-desktop-local` markers) |
+| Convention block | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` / `~/.kimi-code/AGENTS.md` | How agents deliver documents via sdoc (versioned `sdoc-desktop-local` markers) |
 
 ## Subcommands
 

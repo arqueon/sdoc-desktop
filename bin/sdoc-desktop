@@ -46,6 +46,7 @@ AGENT_CONFIGS = [
     HOME / ".codex" / "AGENTS.md",
     HOME / ".gemini" / "GEMINI.md",
     HOME / ".config" / "opencode" / "AGENTS.md",
+    HOME / ".kimi-code" / "AGENTS.md",          # Kimi Code (Moonshot AI)
 ]
 
 MIME_TYPES = ["text/markdown", "text/x-markdown"]
@@ -150,7 +151,11 @@ def config_block_version(text: str) -> int | None:
 
 def install_agents_block(cfg: Path) -> str:
     if not cfg.is_file():
-        return "not present (agent not installed)"
+        # config dir present = agent installed but file not created yet
+        if not cfg.parent.is_dir():
+            return "not present (agent not installed)"
+        cfg.write_text(render_block() + "\n", encoding="utf-8")
+        return "created with block"
     text = cfg.read_text(encoding="utf-8")
     block = render_block()
     ver = config_block_version(text)

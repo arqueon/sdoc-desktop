@@ -35,7 +35,7 @@ graph TD
     CLI[sdoc-desktop CLI] --> DET{Detection layer}
     DET --> D1[OS / init<br/>systemd · launchd]
     DET --> D2[Dotfiles manager<br/>lnk present or not]
-    DET --> D3[Installed agents<br/>claude · codex · gemini · opencode]
+    DET --> D3[Installed agents<br/>claude · codex · gemini · opencode · kimi]
     DET --> D4[Extras<br/>ImageMagick · compositor]
     CLI --> INS[Idempotent installers]
     INS --> I1[sdoc CLI<br/>official installer + upgrade]
