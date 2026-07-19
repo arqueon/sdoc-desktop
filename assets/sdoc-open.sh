@@ -1,10 +1,10 @@
 #!/bin/bash
-# sdoc-open — wrapper de SmallDocs para el escritorio (kit sdoc-desktop).
+# sdoc-open — SmallDocs desktop wrapper (sdoc-desktop kit).
 #
-#   sdoc-open              → agente de library headless (lo lanza systemd/autostart)
-#   sdoc-open <archivo.md> → abre el archivo en bridge editable (.desktop / gestor)
+#   sdoc-open            → headless library agent (launched by systemd/autostart)
+#   sdoc-open <file.md>  → open the file in an editable bridge (.desktop / file manager)
 #
-# Headless = sin abrir navegador: enmascara xdg-open y $BROWSER.
+# Headless = no browser window: masks xdg-open and $BROWSER.
 
 if [ -f "$HOME/.sdocs/bin/sdoc" ]; then
     SDOC_BIN="$HOME/.sdocs/bin/sdoc"
@@ -24,12 +24,12 @@ noop_dir="${XDG_RUNTIME_DIR:-/tmp}/sdoc-noop"
 mkdir -p "$noop_dir"
 ln -sf /bin/true "$noop_dir/xdg-open"
 
-# ── Sin argumentos: agente de library headless ──
+# ── No arguments: headless library agent ──
 if [ -z "$1" ]; then
     PATH="$noop_dir:$PATH" BROWSER=true exec "$SDOC_BIN" library > /dev/null 2>&1
 fi
 
-# ── Con archivo: bridge editable (asegurando antes el agente) ──
+# ── With a file: editable bridge (ensuring the agent first) ──
 FILE="$1"
 if ! library_alive; then
     PATH="$noop_dir:$PATH" BROWSER=true "$SDOC_BIN" library > /dev/null 2>&1 &

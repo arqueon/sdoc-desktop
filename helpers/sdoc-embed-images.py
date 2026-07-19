@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""sdoc-embed-images — incrusta imágenes locales de un .md como data URIs.
+"""sdoc-embed-images — embed a markdown file's local images as data URIs.
 
-SmallDocs renderiza en smalldocs.org y no puede leer rutas del disco:
-solo carga `data:` URIs y URLs https. Este script reescribe las
-referencias ![alt](ruta-local) de un markdown incrustando la imagen
-en base64, para que el documento sea autocontenido.
+SmallDocs renders at smalldocs.org and cannot read paths on your disk:
+it only loads `data:` URIs and https URLs. This script rewrites the
+![alt](local-path) references in a markdown file, embedding each image
+as base64 so the document becomes self-contained.
 
-Uso:
-    sdoc-embed-images.py archivo.md            # reescribe in situ (respaldo .bak)
-    sdoc-embed-images.py archivo.md --compress # además recomprime a WebP (máx 1400px)
-    sdoc-embed-images.py archivo.md -o out.md  # escribe a otro archivo, sin tocar el original
+Usage:
+    sdoc-embed-images.py file.md             # rewrite in place (.bak backup)
+    sdoc-embed-images.py file.md --compress  # also recompress to WebP (max 1400px)
+    sdoc-embed-images.py file.md -o out.md   # write elsewhere, original untouched
 
-Notas:
-  - Solo toca rutas locales; deja intactas las http(s): y data:.
-  - Las rutas relativas se resuelven respecto al directorio del .md.
-  - --compress requiere ImageMagick (`magick`); útil sobre ~200 KB.
-  - Con el bridge abierto, el cambio en disco se refleja en la pestaña al guardar.
+Notes:
+  - Only local paths are touched; http(s): and data: references are left alone.
+  - Relative paths resolve against the markdown file's directory.
+  - --compress requires ImageMagick (`magick`); worthwhile above ~200 KB.
+  - With a bridge open, saving the file pushes the change to the open tab.
 """
 
 import argparse
@@ -30,7 +30,7 @@ from pathlib import Path
 
 IMG_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)(\s+\"[^\"]*\")?\)")
 SKIP_PREFIXES = ("http://", "https://", "data:")
-COMPRESS_THRESHOLD = 200 * 1024  # avisar por encima de esto si no se comprime
+COMPRESS_THRESHOLD = 200 * 1024  # warn above this size when not compressing
 
 
 def to_data_uri(path: Path, compress: bool) -> tuple[str, int]:
@@ -48,7 +48,7 @@ def to_data_uri(path: Path, compress: bool) -> tuple[str, int]:
             if len(webp) < len(data):
                 data, mime = webp, "image/webp"
         except subprocess.CalledProcessError as e:
-            print(f"  aviso: magick falló con {path.name}, se incrusta sin comprimir ({e.stderr.decode(errors='replace').strip()})", file=sys.stderr)
+            print(f"  warning: magick failed on {path.name}, embedding uncompressed ({e.stderr.decode(errors='replace').strip()})", file=sys.stderr)
         finally:
             tmp_path.unlink(missing_ok=True)
     b64 = base64.b64encode(data).decode("ascii")
@@ -57,14 +57,14 @@ def to_data_uri(path: Path, compress: bool) -> tuple[str, int]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("file", type=Path, help="archivo .md a procesar")
-    ap.add_argument("--compress", action="store_true", help="recomprimir a WebP (máx 1400px) con ImageMagick")
-    ap.add_argument("-o", "--output", type=Path, help="escribir aquí en vez de in situ")
+    ap.add_argument("file", type=Path, help="markdown file to process")
+    ap.add_argument("--compress", action="store_true", help="recompress to WebP (max 1400px) with ImageMagick")
+    ap.add_argument("-o", "--output", type=Path, help="write here instead of in place")
     args = ap.parse_args()
 
     md_file = args.file.resolve()
     if not md_file.is_file():
-        print(f"error: no existe {md_file}", file=sys.stderr)
+        print(f"error: {md_file} does not exist", file=sys.stderr)
         return 1
 
     text = md_file.read_text(encoding="utf-8")
@@ -83,14 +83,14 @@ def main() -> int:
             return m.group(0)
         uri, size = to_data_uri(img_path, args.compress)
         if size > COMPRESS_THRESHOLD and not args.compress:
-            print(f"  aviso: {img_path.name} pesa {size // 1024} KB; considera --compress", file=sys.stderr)
+            print(f"  warning: {img_path.name} is {size // 1024} KB; consider --compress", file=sys.stderr)
         embedded.append(f"{img_path.name} ({size // 1024} KB)")
         return f"![{alt}]({uri}{title})"
 
     new_text = IMG_RE.sub(repl, text)
 
     if not embedded and not missing:
-        print("nada que incrustar: no hay referencias de imagen locales")
+        print("nothing to embed: no local image references")
         return 0
 
     if args.output:
@@ -102,10 +102,10 @@ def main() -> int:
         dest = md_file
 
     for name in embedded:
-        print(f"  incrustada: {name}")
+        print(f"  embedded: {name}")
     for src in missing:
-        print(f"  NO ENCONTRADA (se deja tal cual): {src}", file=sys.stderr)
-    print(f"listo → {dest}" + ("" if args.output else f" (respaldo en {md_file.name}.bak)"))
+        print(f"  NOT FOUND (left as is): {src}", file=sys.stderr)
+    print(f"done → {dest}" + ("" if args.output else f" (backup at {md_file.name}.bak)"))
     return 0 if not missing else 2
 
 

@@ -1,73 +1,73 @@
-# sdoc-desktop — integración de SmallDocs con el escritorio
+# sdoc-desktop — SmallDocs desktop integration
 
-Kit instalable que integra el CLI [`sdoc` (SmallDocs)](https://smalldocs.org) con
-una sesión Linux: agente de library siempre vivo (systemd de usuario), apertura
-de `.md` en modo bridge editable desde el gestor de archivos, helper para
-incrustar imágenes locales, y la convención de entrega escrita en los configs
-de los agentes de IA (Claude Code, Codex, Gemini CLI, opencode).
+Installable kit that integrates the [`sdoc` (SmallDocs)](https://smalldocs.org)
+CLI with a Linux session: an always-alive library agent (user systemd service),
+`.md` files opening in an editable bridge from the file manager, a helper to
+embed local images, and the delivery convention written into the AI agents'
+config files (Claude Code, Codex, Gemini CLI, opencode).
 
-## Instalación
+## Install
 
 ```bash
-git clone <este-repo> && cd sdoc-desktop
-bin/sdoc-desktop install    # idempotente: instala o repara solo lo que difiera
-bin/sdoc-desktop doctor     # comprobaciones en vivo
+git clone https://github.com/arqueon/sdoc-desktop && cd sdoc-desktop
+bin/sdoc-desktop install    # idempotent: installs or repairs only what differs
+bin/sdoc-desktop doctor     # live checks
 ```
 
-Requisitos: `sdoc` instalado (`curl -fsSL https://smalldocs.org/install | sh`),
-systemd de usuario, `curl`. Opcional: ImageMagick (para `--compress`),
-[lnk](https://github.com/yarlson/lnk) (si `~/.config/lnk` existe, las piezas se
-escriben ahí y se symlinkan; si no, se copian directo).
+Requirements: `sdoc` installed (`curl -fsSL https://smalldocs.org/install | sh`),
+user systemd, `curl`. Optional: ImageMagick (for `--compress`),
+[lnk](https://github.com/yarlson/lnk) (if `~/.config/lnk` exists, pieces are
+written there and symlinked; otherwise copied directly).
 
-## Qué instala
+## What it installs
 
-| Pieza | Destino | Función |
+| Piece | Destination | Purpose |
 |---|---|---|
-| `sdoc-open` | `~/.local/bin/` | Wrapper: sin args = agente library headless; con archivo = bridge editable |
-| `sdoc-embed-images` | `~/.local/bin/` | Incrusta imágenes locales de un `.md` como data URIs |
-| `sdoc-library.service` | `~/.config/systemd/user/` | Agente de library con `Restart=on-failure` (enabled + started) |
-| `sdoc.desktop` | `~/.local/share/applications/` | Handler por defecto de `text/markdown` → bridge editable |
-| Bloque de convención | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` | Cómo entregar documentos vía sdoc (marcadores versionados `sdoc-desktop-local`) |
+| `sdoc-open` | `~/.local/bin/` | Wrapper: no args = headless library agent; with a file = editable bridge |
+| `sdoc-embed-images` | `~/.local/bin/` | Embeds a markdown file's local images as data URIs |
+| `sdoc-library.service` | `~/.config/systemd/user/` | Library agent with `Restart=on-failure` (enabled + started) |
+| `sdoc.desktop` | `~/.local/share/applications/` | Default handler for `text/markdown` → editable bridge |
+| Convention block | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` | How agents deliver documents via sdoc (versioned `sdoc-desktop-local` markers) |
 
-## Subcomandos
+## Subcommands
 
 ```bash
-bin/sdoc-desktop install     # instala/repara todo
-bin/sdoc-desktop status      # estado pieza a pieza (ok / distinta / falta)
-bin/sdoc-desktop doctor      # diagnósticos: agente vivo, servicio, mime, PATH, extras
-bin/sdoc-desktop agents      # solo el bloque de convención en los agentes
-bin/sdoc-desktop uninstall   # revierte (conserva ~/.sdocs y el índice del library)
+bin/sdoc-desktop install     # install/repair everything
+bin/sdoc-desktop status      # piece-by-piece state (ok / differs / missing)
+bin/sdoc-desktop doctor      # diagnostics: agent alive, service, mime, PATH, extras
+bin/sdoc-desktop agents      # only the convention block in the agent configs
+bin/sdoc-desktop uninstall   # revert (keeps ~/.sdocs and the library index)
 ```
 
-## Imágenes locales en documentos sdoc
+## Local images in sdoc documents
 
-La página renderiza en `smalldocs.org`: **no puede leer rutas del disco**
-(ni en modo bridge — solo sincroniza el texto). Las imágenes deben ser
-`data:` URIs o URLs `https://`:
+The page renders at `smalldocs.org`: **it cannot read paths on your disk**
+(not even in bridge mode — the bridge only syncs the text). Images must be
+`data:` URIs or `https://` URLs:
 
 ```bash
-sdoc-embed-images doc.md              # in situ, respaldo .bak
-sdoc-embed-images doc.md --compress   # recomprime a WebP máx 1400px (ImageMagick)
-sdoc-embed-images doc.md -o out.md    # sin tocar el original
+sdoc-embed-images doc.md              # in place, .bak backup
+sdoc-embed-images doc.md --compress   # recompress to WebP max 1400px (ImageMagick)
+sdoc-embed-images doc.md -o out.md    # original untouched
 ```
 
-Para `sdoc share` con imágenes incrustadas conviene `--short` (el doc viaja
-comprimido y cifrado; evita límites de longitud de URL).
+For `sdoc share` with embedded images prefer `--short` (the doc travels
+compressed and encrypted; avoids URL length limits).
 
-## Operación
+## Operation
 
 ```bash
-systemctl --user status sdoc-library          # estado del agente
+systemctl --user status sdoc-library          # agent state
 journalctl --user -u sdoc-library -e          # logs
-curl -s http://127.0.0.1:47843/api/library/health   # salud (loopback)
-sdoc library status / rebuild                 # índice
+curl -s http://127.0.0.1:47843/api/library/health   # health (loopback)
+sdoc library status / rebuild                 # index
 ```
 
-## Notas
+## Notes
 
-- El agente escucha solo en loopback (puerto 47843); nada sale de la máquina
-  salvo `sdoc share`.
-- `sdoc library autostart` (autoarranque nativo) es solo macOS; en Linux el
-  autoarranque lo da la unidad systemd de este kit.
-- El wrapper es idempotente: si el agente ya corre, no duplica.
-- Arquitectura y hoja de ruta del configurador: [ARQUITECTURA.md](ARQUITECTURA.md).
+- The agent listens on loopback only (port 47843); nothing leaves the machine
+  except `sdoc share`.
+- `sdoc library autostart` (native autostart) is macOS-only; on Linux the
+  autostart comes from this kit's systemd unit.
+- The wrapper is idempotent: if the agent is already running it won't duplicate.
+- Architecture and roadmap of the configurator: [ARCHITECTURE.md](ARCHITECTURE.md).

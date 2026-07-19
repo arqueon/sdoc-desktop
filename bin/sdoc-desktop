@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""sdoc-desktop — configurador/instalador del kit SmallDocs de escritorio.
+"""sdoc-desktop — configurator/installer for the SmallDocs desktop kit.
 
-Deja cualquier máquina Linux con la misma integración que casa-cachyos:
-agente de library como servicio de usuario, apertura de .md en bridge
-editable desde el gestor de archivos, helpers en PATH y la convención
-de entrega escrita en los configs de los agentes de IA.
+Sets up any Linux machine with the full SmallDocs desktop integration:
+the library agent as a user service, .md files opening in an editable
+bridge from the file manager, helpers on PATH, and the delivery
+convention written into the AI agents' config files.
 
-Subcomandos:
-    install      instala/repara todas las piezas (idempotente)
-    status       estado pieza a pieza (ok / distinta / falta)
-    doctor       diagnósticos en vivo (agente, servicio, mime, extras)
-    agents       instala/actualiza el bloque de convención en los agentes
-    uninstall    revierte las piezas (conserva ~/.sdocs y el índice)
+Subcommands:
+    install      install/repair every piece (idempotent)
+    status       piece-by-piece state (ok / differs / missing)
+    doctor       live diagnostics (agent, service, mime, extras)
+    agents       install/update the convention block in agent configs
+    uninstall    revert the pieces (keeps ~/.sdocs and the index)
 
-Detección automática: lnk (si ~/.config/lnk existe, escribe ahí y
-symlinka, como el resto de los dotfiles), systemd de usuario, agentes
-instalados. Sin dependencias fuera de la stdlib.
+Automatic detection: lnk (if ~/.config/lnk exists, pieces are written
+there and symlinked, like the rest of the dotfiles), user systemd,
+installed agents. Standard library only, no dependencies.
 """
 
 import argparse
@@ -34,10 +34,11 @@ HELPERS = REPO / "helpers"
 HOME = Path.home()
 LNK = HOME / ".config" / "lnk"
 
-BLOCK_VERSION = 1
+BLOCK_VERSION = 2
 BLOCK_START = f"<!-- sdoc-desktop-local:start v={BLOCK_VERSION} -->"
 BLOCK_START_RE = re.compile(r"<!-- sdoc-desktop-local:start v=(\d+) -->")
 BLOCK_END = "<!-- sdoc-desktop-local:end -->"
+# hand-pasted section that predated the versioned markers (2026-07-19)
 LEGACY_HEADER = "## Entrega de documentos a Rubén vía SmallDocs (convención local)"
 
 AGENT_CONFIGS = [
@@ -55,10 +56,10 @@ SERVICE = "sdoc-library.service"
 @dataclass
 class Piece:
     name: str
-    source: Path          # archivo en el repo
-    target: str           # ruta relativa a $HOME
+    source: Path          # file in this repo
+    target: str           # path relative to $HOME
     mode: int = 0o644
-    render_home: bool = False   # sustituir {{HOME}}
+    render_home: bool = False   # substitute {{HOME}}
 
 
 PIECES = [
@@ -81,7 +82,7 @@ def desired_content(p: Piece) -> str:
 
 
 def piece_paths(p: Piece) -> tuple[Path, Path | None]:
-    """(archivo real, symlink) — symlink es None en modo sin lnk."""
+    """(real file, symlink) — symlink is None in non-lnk mode."""
     target = HOME / p.target
     if use_lnk():
         return LNK / p.target, target
@@ -91,20 +92,20 @@ def piece_paths(p: Piece) -> tuple[Path, Path | None]:
 def piece_status(p: Piece) -> str:
     real, link = piece_paths(p)
     if not real.is_file():
-        return "FALTA"
+        return "MISSING"
     if real.read_text(encoding="utf-8") != desired_content(p):
-        return "DISTINTA"
+        return "DIFFERS"
     if link is not None and (not link.is_symlink() or link.resolve() != real.resolve()):
-        return "SYMLINK ROTO"
+        return "BROKEN SYMLINK"
     if p.mode == 0o755 and not os.access(real, os.X_OK):
-        return "SIN +x"
+        return "NOT EXECUTABLE"
     return "ok"
 
 
 def install_piece(p: Piece) -> str:
     state = piece_status(p)
     if state == "ok":
-        return "ok (sin cambios)"
+        return "ok (unchanged)"
     real, link = piece_paths(p)
     real.parent.mkdir(parents=True, exist_ok=True)
     real.write_text(desired_content(p), encoding="utf-8")
@@ -115,7 +116,7 @@ def install_piece(p: Piece) -> str:
         if link.is_symlink() or link.exists():
             link.unlink()
         link.symlink_to(rel)
-    return f"instalada ({state.lower()})"
+    return f"installed (was {state.lower()})"
 
 
 def run(cmd: list[str], check: bool = False) -> subprocess.CompletedProcess:
@@ -134,7 +135,7 @@ def agent_alive() -> bool:
         return False
 
 
-# ── agents: bloque versionado en los configs ─────────────────────
+# ── agents: versioned block in the configs ───────────────────────
 
 
 def render_block() -> str:
@@ -149,7 +150,7 @@ def config_block_version(text: str) -> int | None:
 
 def install_agents_block(cfg: Path) -> str:
     if not cfg.is_file():
-        return "no existe (agente no instalado)"
+        return "not present (agent not installed)"
     text = cfg.read_text(encoding="utf-8")
     block = render_block()
     ver = config_block_version(text)
@@ -160,51 +161,50 @@ def install_agents_block(cfg: Path) -> str:
             re.escape("<!-- sdoc-desktop-local:start") + r".*?" + re.escape(BLOCK_END),
             block, text, flags=re.DOTALL,
         )
-        action = f"actualizado v={ver}→v={BLOCK_VERSION}"
+        action = f"updated v={ver}→v={BLOCK_VERSION}"
     elif LEGACY_HEADER in text:
-        # sección pegada a mano (2026-07-19): iba de la cabecera al final del archivo
         idx = text.index(LEGACY_HEADER)
         new = text[:idx] + block + "\n"
-        action = "migrado desde sección manual"
+        action = "migrated from hand-pasted section"
     else:
         new = text.rstrip("\n") + "\n\n" + block + "\n"
-        action = "añadido"
+        action = "added"
     shutil.copy2(cfg, cfg.with_name(cfg.name + ".bak"))
     cfg.write_text(new, encoding="utf-8")
     return action
 
 
-# ── subcomandos ──────────────────────────────────────────────────
+# ── subcommands ──────────────────────────────────────────────────
 
 
 def cmd_install(_args) -> int:
-    print(f"modo dotfiles: {'lnk' if use_lnk() else 'directo (sin lnk)'}")
+    print(f"dotfiles mode: {'lnk' if use_lnk() else 'direct (no lnk)'}")
     if not have("sdoc") and not (HOME / ".sdocs/bin/sdoc").is_file():
-        print("• sdoc no está instalado — instálalo primero:")
+        print("• sdoc is not installed — install it first:")
         print("    curl -fsSL https://smalldocs.org/install | sh")
         return 1
-    resultados = {}
+    results = {}
     for p in PIECES:
-        resultados[p.name] = install_piece(p)
-        print(f"• {p.name:14} → ~/{p.target}: {resultados[p.name]}")
+        results[p.name] = install_piece(p)
+        print(f"• {p.name:14} → ~/{p.target}: {results[p.name]}")
     if have("systemctl"):
         run(["systemctl", "--user", "daemon-reload"])
         r = run(["systemctl", "--user", "enable", "--now", SERVICE])
-        if resultados.get("service", "").startswith("instalada"):
+        if results.get("service", "").startswith("installed"):
             run(["systemctl", "--user", "restart", SERVICE])
         state = run(["systemctl", "--user", "is-active", SERVICE]).stdout.strip()
-        print(f"• servicio       → {SERVICE}: enabled, {state}")
+        print(f"• service        → {SERVICE}: enabled, {state}")
         if state != "active" and r.stderr:
-            print(f"    aviso: {r.stderr.strip()}")
+            print(f"    warning: {r.stderr.strip()}")
     else:
-        print("• servicio       → sin systemctl: configura el autostart a mano (v0.4 añadirá XDG autostart)")
+        print("• service        → no systemctl: set up autostart manually (v0.4 will add XDG autostart)")
     if have("xdg-mime"):
         for mt in MIME_TYPES:
             run(["xdg-mime", "default", "sdoc.desktop", mt])
-        print(f"• mime           → sdoc.desktop como handler de {', '.join(MIME_TYPES)}")
+        print(f"• mime           → sdoc.desktop as handler for {', '.join(MIME_TYPES)}")
     if have("update-desktop-database"):
         run(["update-desktop-database", str(HOME / ".local/share/applications")])
-    print("\nAhora el bloque de agentes:")
+    print("\nNow the agents block:")
     return cmd_agents(_args)
 
 
@@ -215,16 +215,16 @@ def cmd_agents(_args) -> int:
 
 
 def cmd_status(_args) -> int:
-    print(f"modo dotfiles: {'lnk' if use_lnk() else 'directo'}")
+    print(f"dotfiles mode: {'lnk' if use_lnk() else 'direct'}")
     for p in PIECES:
         print(f"• {p.name:14} ~/{p.target}: {piece_status(p)}")
     for cfg in AGENT_CONFIGS:
         if cfg.is_file():
             ver = config_block_version(cfg.read_text(encoding="utf-8"))
-            estado = f"v={ver}" + ("" if ver == BLOCK_VERSION else f" (repo tiene v={BLOCK_VERSION})") if ver else "sin bloque"
+            state = f"v={ver}" + ("" if ver == BLOCK_VERSION else f" (repo has v={BLOCK_VERSION})") if ver else "no block"
         else:
-            estado = "no existe"
-        print(f"• agentes        {str(cfg).replace(str(HOME), '~')}: {estado}")
+            state = "not present"
+        print(f"• agents         {str(cfg).replace(str(HOME), '~')}: {state}")
     return 0
 
 
@@ -232,38 +232,38 @@ def cmd_doctor(_args) -> int:
     checks: list[tuple[str, bool, str]] = []
     sdoc_bin = shutil.which("sdoc") or (str(HOME / ".sdocs/bin/sdoc") if (HOME / ".sdocs/bin/sdoc").is_file() else None)
     ver = run([sdoc_bin, "--version"]).stdout.strip() if sdoc_bin else ""
-    checks.append(("sdoc CLI", bool(sdoc_bin), f"{sdoc_bin} ({ver})" if sdoc_bin else "no encontrado"))
-    checks.append(("agente library (47843)", agent_alive(), HEALTH_URL))
+    checks.append(("sdoc CLI", bool(sdoc_bin), f"{sdoc_bin} ({ver})" if sdoc_bin else "not found"))
+    checks.append(("library agent (47843)", agent_alive(), HEALTH_URL))
     if have("systemctl"):
         active = run(["systemctl", "--user", "is-active", SERVICE]).stdout.strip()
         enabled = run(["systemctl", "--user", "is-enabled", SERVICE]).stdout.strip()
-        checks.append((f"servicio {SERVICE}", active == "active" and enabled == "enabled", f"{active}, {enabled}"))
+        checks.append((f"service {SERVICE}", active == "active" and enabled == "enabled", f"{active}, {enabled}"))
     if have("xdg-mime"):
         handler = run(["xdg-mime", "query", "default", "text/markdown"]).stdout.strip()
-        checks.append(("handler text/markdown", handler == "sdoc.desktop", handler or "sin handler"))
+        checks.append(("text/markdown handler", handler == "sdoc.desktop", handler or "no handler"))
     path_ok = str(HOME / ".local/bin") in os.environ.get("PATH", "")
-    checks.append(("~/.local/bin en PATH", path_ok, "necesario para sdoc-open / sdoc-embed-images"))
-    checks.append(("ImageMagick (magick)", have("magick"), "para sdoc-embed-images --compress"))
-    checks.append(("curl", have("curl"), "lo usa el wrapper"))
-    fallos = 0
+    checks.append(("~/.local/bin on PATH", path_ok, "needed for sdoc-open / sdoc-embed-images"))
+    checks.append(("ImageMagick (magick)", have("magick"), "for sdoc-embed-images --compress"))
+    checks.append(("curl", have("curl"), "used by the wrapper"))
+    failures = 0
     for name, ok, detail in checks:
         mark = "✔" if ok else "✘"
-        fallos += 0 if ok else 1
+        failures += 0 if ok else 1
         print(f" {mark} {name:26} {detail}")
-    print(f"\n{len(checks) - fallos}/{len(checks)} comprobaciones en verde")
-    return 0 if fallos == 0 else 1
+    print(f"\n{len(checks) - failures}/{len(checks)} checks green")
+    return 0 if failures == 0 else 1
 
 
 def cmd_uninstall(_args) -> int:
     if have("systemctl"):
         run(["systemctl", "--user", "disable", "--now", SERVICE])
-        print(f"• servicio {SERVICE} detenido y deshabilitado")
+        print(f"• service {SERVICE} stopped and disabled")
     for p in PIECES:
         real, link = piece_paths(p)
         for f in (link, real):
             if f is not None and (f.is_symlink() or f.exists()):
                 f.unlink()
-        print(f"• {p.name}: eliminada")
+        print(f"• {p.name}: removed")
     for cfg in AGENT_CONFIGS:
         if cfg.is_file():
             text = cfg.read_text(encoding="utf-8")
@@ -273,8 +273,8 @@ def cmd_uninstall(_args) -> int:
                     "\n", text, flags=re.DOTALL,
                 )
                 cfg.write_text(new, encoding="utf-8")
-                print(f"• bloque retirado de {cfg}")
-    print("Conservados: ~/.sdocs (CLI e índice) y los mime defaults.")
+                print(f"• block removed from {cfg}")
+    print("Kept: ~/.sdocs (CLI and index) and the mime defaults.")
     return 0
 
 

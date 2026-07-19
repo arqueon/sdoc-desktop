@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=SmallDocs
-Comment=Abrir Markdown con SmallDocs (bridge editable)
+Comment=Open Markdown with SmallDocs (editable bridge)
 Exec={{HOME}}/.local/bin/sdoc-open %f
 Icon=text-markdown
 Terminal=false

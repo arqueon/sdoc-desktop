@@ -1,11 +1,11 @@
-## Entrega de documentos a Rubén vía SmallDocs (convención local)
+## Delivering documents to the user via SmallDocs (local convention)
 
-Cuando Rubén pida un documento ("sdoc me...", "mándame un informe/análisis/plan"):
+When the user asks for a document ("sdoc me...", "send me a report/analysis/plan"):
 
-1. **Escribe el `.md` en el proyecto en curso** (no en directorios temporales), con nombre descriptivo.
-2. **Imágenes locales → incrustar antes de abrir**: smalldocs.org no lee rutas del disco (solo `data:` URIs y URLs `https://`), ni siquiera en modo bridge. Ejecuta `sdoc-embed-images archivo.md --compress` (convierte `![](ruta-local)` en data URIs WebP ≤1400px, respaldo `.bak`), o escribe data URIs / URLs https desde el principio.
-3. **Ábrelo editable**: `sdoc bridge archivo.md` en segundo plano (el proceso vive hasta que Rubén cierra la pestaña: en Claude Code con run_in_background, en otros agentes con `>/dev/null 2>&1 &`). `sdoc archivo.md` a secas es solo lectura — úsalo únicamente si Rubén pide "solo para leer".
-4. **Elementos ricos**: aprovecha los bloques ```mermaid, ```chart, ```cells, ```form y ```slide cuando aporten; consulta la sintaxis exacta con `sdoc diagrams|charts|cells|feedback|slides` ANTES de escribir el bloque.
-5. Para compartir con terceros un doc con imágenes incrustadas: `sdoc share archivo.md --short` (evita el límite de longitud de URL).
+1. **Write the `.md` inside the current project** (not in temp directories), with a descriptive name.
+2. **Local images → embed before opening**: smalldocs.org cannot read disk paths (only `data:` URIs and `https://` URLs), not even in bridge mode. Run `sdoc-embed-images file.md --compress` (converts `![](local-path)` references into WebP data URIs ≤1400px, keeps a `.bak` backup), or write data URIs / https URLs from the start.
+3. **Open it editable**: `sdoc bridge file.md` in the background (the process lives until the user closes the tab: in Claude Code use run_in_background, in other agents append `>/dev/null 2>&1 &`). Plain `sdoc file.md` is read-only — use it only when the user asks for read-only.
+4. **Rich elements**: use ```mermaid, ```chart, ```cells, ```form and ```slide blocks when they help; check the exact syntax with `sdoc diagrams|charts|cells|feedback|slides` BEFORE writing the block.
+5. To share a doc with embedded images with third parties: `sdoc share file.md --short` (avoids URL length limits).
 
-Kit completo (wrapper, servicio, helpers, este bloque): repo `~/Projects/utils/sdoc-desktop` · página `[[SmallDocs]]` en arq-graph.
+Full kit (wrapper, service, helpers, this block): https://github.com/arqueon/sdoc-desktop
