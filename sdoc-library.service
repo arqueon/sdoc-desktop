@@ -1,0 +1,13 @@
+[Unit]
+Description=SmallDocs library agent (índice loopback, puerto 47843)
+# Reutiliza el wrapper de niri/scripts: headless (enmascara xdg-open y $BROWSER).
+# No requiere sesión gráfica; el navegador se conecta cuando el usuario abre
+# smalldocs.org/library. Sustituye a la entrada comentada en niri/startup.kdl.
+
+[Service]
+ExecStart=%h/.config/niri/scripts/sdoc-open.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
