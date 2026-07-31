@@ -5,6 +5,5 @@ Comment=Open Markdown with SmallDocs (editable bridge)
 Exec={{HOME}}/.local/bin/sdoc-open %f
 Icon=text-markdown
 Terminal=false
-MimeType=text/markdown;text/x-markdown;
+MimeType=text/markdown;text/x-markdown;text/plain;
 Categories=Utility;TextTools;
-NoDisplay=true

@@ -49,7 +49,7 @@ AGENT_CONFIGS = [
     HOME / ".kimi-code" / "AGENTS.md",          # Kimi Code (Moonshot AI)
 ]
 
-MIME_TYPES = ["text/markdown", "text/x-markdown"]
+MIME_TYPES = ["text/markdown", "text/x-markdown", "text/plain"]
 HEALTH_URL = "http://127.0.0.1:47843/api/library/health"
 SERVICE = "sdoc-library.service"
 
