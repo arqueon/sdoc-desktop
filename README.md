@@ -47,7 +47,7 @@ The page renders at `smalldocs.org`: **it cannot read paths on your disk**
 
 ```bash
 sdoc-embed-images doc.md              # in place, .bak backup
-sdoc-embed-images doc.md --compress   # recompress to WebP max 1400px (ImageMagick)
+sdoc-embed-images doc.md --compress   # WebP max 1000px, quality 72 (ImageMagick)
 sdoc-embed-images doc.md -o out.md    # original untouched
 ```
 
