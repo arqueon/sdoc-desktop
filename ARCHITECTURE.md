@@ -83,6 +83,7 @@ sdoc-desktop/
 │   ├── sdoc-open.sh         # piece templates
 │   ├── sdoc-library.service
 │   ├── sdoc.desktop
+│   ├── styles.yaml          # default theme (Almagre editorial)
 │   └── agents-block.md      # canonical convention text, versioned
 └── helpers/
     └── sdoc-embed-images.py # image embedder

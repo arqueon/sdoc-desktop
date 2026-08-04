@@ -23,10 +23,11 @@ written there and symlinked; otherwise copied directly).
 
 | Piece | Destination | Purpose |
 |---|---|---|
-| `sdoc-open` | `~/.local/bin/` | Wrapper: no args = headless library agent; with a file = editable bridge |
-| `sdoc-embed-images` | `~/.local/bin/` | Embeds a markdown file's local images as data URIs |
-| `sdoc-library.service` | `~/.config/systemd/user/` | Library agent with `Restart=on-failure` (enabled + started) |
-| `sdoc.desktop` | `~/.local/share/applications/` | Default handler for `text/markdown` → editable bridge |
+| `wrapper` | `~/.local/bin/sdoc-open` | Wrapper: no args = headless library agent; with a file = editable bridge |
+| `embed-helper` | `~/.local/bin/sdoc-embed-images` | Embeds a markdown file's local images as data URIs |
+| `service` | `~/.config/systemd/user/sdoc-library.service` | Library agent with `Restart=on-failure` (enabled + started) |
+| `desktop` | `~/.local/share/applications/sdoc.desktop` | Default handler for `text/markdown` → editable bridge |
+| `styles` | `~/.sdocs/styles.yaml` | Default theme (Almagre editorial) applied to plain markdown files opened with `sdoc` |
 | Convention block | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md` / `~/.kimi-code/AGENTS.md` | How agents deliver documents via sdoc (versioned `sdoc-desktop-local` markers) |
 
 ## Subcommands

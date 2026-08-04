@@ -34,7 +34,7 @@ HELPERS = REPO / "helpers"
 HOME = Path.home()
 LNK = HOME / ".config" / "lnk"
 
-BLOCK_VERSION = 2
+BLOCK_VERSION = 3
 BLOCK_START = f"<!-- sdoc-desktop-local:start v={BLOCK_VERSION} -->"
 BLOCK_START_RE = re.compile(r"<!-- sdoc-desktop-local:start v=(\d+) -->")
 BLOCK_END = "<!-- sdoc-desktop-local:end -->"
@@ -68,6 +68,7 @@ PIECES = [
     Piece("embed-helper", HELPERS / "sdoc-embed-images.py", ".local/bin/sdoc-embed-images", 0o755),
     Piece("service", ASSETS / "sdoc-library.service", f".config/systemd/user/{SERVICE}"),
     Piece("desktop", ASSETS / "sdoc.desktop", ".local/share/applications/sdoc.desktop", render_home=True),
+    Piece("styles", ASSETS / "styles.yaml", ".sdocs/styles.yaml"),
 ]
 
 
