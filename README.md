@@ -55,6 +55,21 @@ sdoc-embed-images doc.md -o out.md    # original untouched
 For `sdoc share` with embedded images prefer `--short` (the doc travels
 compressed and encrypted; avoids URL length limits).
 
+## Patches to the upstream CLI
+
+`patches/` carries local fixes applied to `~/.sdocs/cli` (git-style diffs,
+re-apply after a CLI update with `cd ~/.sdocs/cli && patch -p1 < patch-file`):
+
+- `sdoc-cli-large-doc-url.patch` — big documents (embedded images) used to ride
+  whole inside the URL fragment; past ~128 KiB Linux rejects the `xdg-open`
+  argument (`E2BIG`) and the CLI's fallback dumped the megabyte-long URL to the
+  terminal. The patch skips the read-only `md=` snapshot when the URL would
+  exceed 100 000 chars (the bridge delivers the live document on connect — the
+  page stays blank until the browser accepts the local-network prompt) and
+  truncates the console fallback. `sdoc <file>`, `sdoc bridge` and
+  `sdoc feedback` all go through this path, so forms with heavy previews now
+  open normally.
+
 ## Operation
 
 ```bash

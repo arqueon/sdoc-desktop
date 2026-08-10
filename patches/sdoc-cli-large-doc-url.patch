@@ -1,0 +1,60 @@
+diff --git a/lib/bridge-commands.js b/lib/bridge-commands.js
+index 069e699..93849ba 100644
+--- a/lib/bridge-commands.js
++++ b/lib/bridge-commands.js
+@@ -38,6 +38,10 @@ function baseUrlFor(opts) {
+ // falls back to read-only if it never does.
+ const WRAPPED_EXT = new Set(['.csv', '.mmd', '.mermaid']);
+ 
++// PATCH sdoc-desktop 2026-08-10: hard ceiling for the whole URL. Linux's
++// per-argument exec limit (MAX_ARG_STRLEN) is 128 KiB; stay well under it.
++const MAX_URL_CHARS = 100000;
++
+ // The compressed `md=` snapshot for the bridged file, or null when we can't /
+ // shouldn't embed one (wrapped file, unreadable, etc.). Failure is non-fatal:
+ // without `md=` the page just behaves as it did before this change.
+@@ -81,7 +85,21 @@ function buildBridgeUrl(opts, bridge) {
+   if (snapshot) params.set('md', snapshot);
+   // `sdoc present <file>` triggers fullscreen slide view on load.
+   if (opts.present) params.set('present', '0');
+-  return base + '/#' + params.toString();
++  let url = base + '/#' + params.toString();
++  // PATCH sdoc-desktop 2026-08-10: Linux rejects a single exec argument over
++  // ~128 KiB (E2BIG in xdg-open), so a big document must not ride in the URL.
++  // The md= snapshot is progressive enhancement only — without it the page
++  // simply waits for the bridge socket and renders the live document on
++  // connect (the pre-snapshot behaviour).
++  if (snapshot && url.length > MAX_URL_CHARS) {
++    params.delete('md');
++    url = base + '/#' + params.toString();
++    console.error(
++      'sdoc: document too large to embed in the URL - opening without the ' +
++      'read-only snapshot. The page stays blank until the bridge connects ' +
++      '(accept the "Apps on device" / local-network prompt if asked).');
++  }
++  return url;
+ }
+ 
+ // Resolve timeout flags into the bridge's millisecond API. Negative or NaN
+diff --git a/lib/io.js b/lib/io.js
+index f405832..e81055e 100644
+--- a/lib/io.js
++++ b/lib/io.js
+@@ -242,7 +242,16 @@ function openBrowser(url) {
+     else if (process.platform === 'win32')  execFileSync('cmd', ['/c', 'start', '', url]);
+     else                                    execFileSync('xdg-open', [url]);
+   } catch {
+-    console.log(`Open in browser: ${url}`);
++    // PATCH sdoc-desktop 2026-08-10: never flood the terminal with a
++    // megabyte-long URL (the old behaviour when xdg-open failed with E2BIG).
++    if (url.length > 8192) {
++      console.log(
++        `Open in browser: ${url.slice(0, 120)}... ` +
++        `[URL truncated - ${url.length} chars is too long for the OS to open; ` +
++        `use \`sdoc share FILE --short\` or shrink the document's embedded images]`);
++    } else {
++      console.log(`Open in browser: ${url}`);
++    }
+   }
+ }
+ 
