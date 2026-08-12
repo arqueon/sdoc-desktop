@@ -17,13 +17,16 @@ bin/sdoc-desktop doctor     # live checks
 Requirements: `sdoc` installed (`curl -fsSL https://smalldocs.org/install | sh`),
 user systemd, `curl`. Optional: ImageMagick (for `--compress`),
 [lnk](https://github.com/yarlson/lnk) (if `~/.config/lnk` exists, pieces are
-written there and symlinked; otherwise copied directly).
+written there, registered in its `.lnk` manifest, and symlinked; otherwise
+copied directly). If `sdoc` is missing, the installer still repairs the desktop
+pieces and exits non-zero while leaving the service disabled.
 
 ## What it installs
 
 | Piece | Destination | Purpose |
 |---|---|---|
 | `wrapper` | `~/.local/bin/sdoc-open` | Wrapper: no args = headless library agent; with a file = editable bridge |
+| `bridge-shortcut` | `~/.local/bin/md` | Short terminal command for `sdoc bridge` |
 | `embed-helper` | `~/.local/bin/sdoc-embed-images` | Embeds a markdown file's local images as data URIs |
 | `service` | `~/.config/systemd/user/sdoc-library.service` | Library agent with `Restart=on-failure` (enabled + started) |
 | `desktop` | `~/.local/share/applications/sdoc.desktop` | Default handler for `text/markdown` → editable bridge |
@@ -57,8 +60,8 @@ compressed and encrypted; avoids URL length limits).
 
 ## Patches to the upstream CLI
 
-`patches/` carries local fixes applied to `~/.sdocs/cli` (git-style diffs,
-re-apply after a CLI update with `cd ~/.sdocs/cli && patch -p1 < patch-file`):
+`patches/` carries local fixes. The installer idempotently reapplies the CLI
+patch after an upstream update:
 
 - `sdoc-cli-large-doc-url.patch` — big documents (embedded images) used to ride
   whole inside the URL fragment; past ~128 KiB Linux rejects the `xdg-open`
@@ -69,6 +72,10 @@ re-apply after a CLI update with `cd ~/.sdocs/cli && patch -p1 < patch-file`):
   truncates the console fallback. `sdoc <file>`, `sdoc bridge` and
   `sdoc feedback` all go through this path, so forms with heavy previews now
   open normally.
+
+- `smalldocs-form-dual-theme.patch` targets the upstream SmallDocs source tree,
+  not the npm CLI tarball (which deliberately omits `public/` and `test/`). It
+  must be integrated upstream before packaging and is not applied locally.
 
 ## Operation
 

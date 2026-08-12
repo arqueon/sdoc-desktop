@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 ASSETS = REPO / "assets"
 HELPERS = REPO / "helpers"
+PATCHES = REPO / "patches"
 HOME = Path.home()
 LNK = HOME / ".config" / "lnk"
 
@@ -65,6 +67,7 @@ class Piece:
 
 PIECES = [
     Piece("wrapper", ASSETS / "sdoc-open.sh", ".local/bin/sdoc-open", 0o755),
+    Piece("bridge-shortcut", ASSETS / "md", ".local/bin/md", 0o755),
     Piece("embed-helper", HELPERS / "sdoc-embed-images.py", ".local/bin/sdoc-embed-images", 0o755),
     Piece("service", ASSETS / "sdoc-library.service", f".config/systemd/user/{SERVICE}"),
     Piece("desktop", ASSETS / "sdoc.desktop", ".local/share/applications/sdoc.desktop", render_home=True),
@@ -99,9 +102,35 @@ def piece_status(p: Piece) -> str:
         return "DIFFERS"
     if link is not None and (not link.is_symlink() or link.resolve() != real.resolve()):
         return "BROKEN SYMLINK"
+    if use_lnk() and p.target not in lnk_manifest_entries():
+        return "UNREGISTERED IN LNK"
     if p.mode == 0o755 and not os.access(real, os.X_OK):
         return "NOT EXECUTABLE"
     return "ok"
+
+
+def lnk_manifest_entries() -> set[str]:
+    manifest = LNK / ".lnk"
+    if not manifest.is_file():
+        return set()
+    return {
+        line.strip()
+        for line in manifest.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+
+
+def register_lnk_target(target: str) -> None:
+    """Register a common target so `lnk pull` restores its home symlink."""
+    manifest = LNK / ".lnk"
+    entries = lnk_manifest_entries()
+    if target in entries:
+        return
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    with manifest.open("a", encoding="utf-8") as fh:
+        if manifest.stat().st_size and not manifest.read_text(encoding="utf-8").endswith("\n"):
+            fh.write("\n")
+        fh.write(target + "\n")
 
 
 def install_piece(p: Piece) -> str:
@@ -118,6 +147,7 @@ def install_piece(p: Piece) -> str:
         if link.is_symlink() or link.exists():
             link.unlink()
         link.symlink_to(rel)
+        register_lnk_target(p.target)
     return f"installed (was {state.lower()})"
 
 
@@ -130,11 +160,35 @@ def have(binname: str) -> bool:
 
 
 def agent_alive() -> bool:
-    try:
-        with urllib.request.urlopen(HEALTH_URL, timeout=2) as r:
-            return r.status == 200
-    except Exception:
-        return False
+    # systemd reports the Node process active slightly before the library
+    # server binds its loopback socket. Avoid a transient false negative in
+    # `install`/`doctor` immediately after a restart.
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(HEALTH_URL, timeout=2) as r:
+                return r.status == 200
+        except Exception:
+            if attempt < 5:
+                time.sleep(0.25)
+    return False
+
+
+def install_cli_patches() -> str:
+    """Apply patches that target the installed npm CLI, idempotently."""
+    cli_dir = HOME / ".sdocs" / "cli"
+    target = cli_dir / "lib" / "bridge-commands.js"
+    patch_file = PATCHES / "sdoc-cli-large-doc-url.patch"
+    if not target.is_file():
+        return "skipped (CLI source not found)"
+    if "MAX_URL_CHARS" in target.read_text(encoding="utf-8"):
+        return "ok (already applied)"
+    result = run([
+        "patch", "--batch", "--forward", "-d", str(cli_dir), "-p1", "-i", str(patch_file)
+    ])
+    if result.returncode == 0:
+        return "applied"
+    detail = (result.stderr or result.stdout).strip().splitlines()
+    return "FAILED" + (f": {detail[-1]}" if detail else "")
 
 
 # ── agents: versioned block in the configs ───────────────────────
@@ -185,15 +239,18 @@ def install_agents_block(cfg: Path) -> str:
 
 def cmd_install(_args) -> int:
     print(f"dotfiles mode: {'lnk' if use_lnk() else 'direct (no lnk)'}")
-    if not have("sdoc") and not (HOME / ".sdocs/bin/sdoc").is_file():
+    sdoc_available = have("sdoc") or (HOME / ".sdocs/bin/sdoc").is_file()
+    if not sdoc_available:
         print("• sdoc is not installed — install it first:")
         print("    curl -fsSL https://smalldocs.org/install | sh")
-        return 1
+        print("  Repairing the desktop pieces now; the service will remain disabled.")
     results = {}
     for p in PIECES:
         results[p.name] = install_piece(p)
         print(f"• {p.name:14} → ~/{p.target}: {results[p.name]}")
-    if have("systemctl"):
+    if sdoc_available:
+        print(f"• CLI patch      → large-document URL guard: {install_cli_patches()}")
+    if have("systemctl") and sdoc_available:
         run(["systemctl", "--user", "daemon-reload"])
         r = run(["systemctl", "--user", "enable", "--now", SERVICE])
         if results.get("service", "").startswith("installed"):
@@ -202,8 +259,11 @@ def cmd_install(_args) -> int:
         print(f"• service        → {SERVICE}: enabled, {state}")
         if state != "active" and r.stderr:
             print(f"    warning: {r.stderr.strip()}")
-    else:
+    elif not have("systemctl"):
         print("• service        → no systemctl: set up autostart manually (v0.4 will add XDG autostart)")
+    else:
+        run(["systemctl", "--user", "daemon-reload"])
+        print(f"• service        → {SERVICE}: installed but not enabled (sdoc CLI missing)")
     if have("xdg-mime"):
         for mt in MIME_TYPES:
             run(["xdg-mime", "default", "sdoc.desktop", mt])
@@ -211,7 +271,8 @@ def cmd_install(_args) -> int:
     if have("update-desktop-database"):
         run(["update-desktop-database", str(HOME / ".local/share/applications")])
     print("\nNow the agents block:")
-    return cmd_agents(_args)
+    agents_result = cmd_agents(_args)
+    return agents_result if sdoc_available else 1
 
 
 def cmd_agents(_args) -> int:
@@ -239,6 +300,9 @@ def cmd_doctor(_args) -> int:
     sdoc_bin = shutil.which("sdoc") or (str(HOME / ".sdocs/bin/sdoc") if (HOME / ".sdocs/bin/sdoc").is_file() else None)
     ver = run([sdoc_bin, "--version"]).stdout.strip() if sdoc_bin else ""
     checks.append(("sdoc CLI", bool(sdoc_bin), f"{sdoc_bin} ({ver})" if sdoc_bin else "not found"))
+    cli_patch_target = HOME / ".sdocs" / "cli" / "lib" / "bridge-commands.js"
+    cli_patch_ok = cli_patch_target.is_file() and "MAX_URL_CHARS" in cli_patch_target.read_text(encoding="utf-8")
+    checks.append(("large-document CLI patch", cli_patch_ok, "MAX_URL_CHARS guard"))
     checks.append(("library agent (47843)", agent_alive(), HEALTH_URL))
     if have("systemctl"):
         active = run(["systemctl", "--user", "is-active", SERVICE]).stdout.strip()
