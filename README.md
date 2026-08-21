@@ -73,6 +73,24 @@ patch after an upstream update:
   `sdoc feedback` all go through this path, so forms with heavy previews now
   open normally.
 
+  **Upstream status**: the same class of bug (URL truncated between `xdg-open`
+  and the browser) is tracked in
+  [espressoplease/smalldocs#24](https://github.com/espressoplease/smalldocs/issues/24)
+  and fixed more generally in
+  [PR #25](https://github.com/espressoplease/smalldocs/pull/25): every inline
+  `#md=` document opens through a private local bootstrap file (`0600`), with
+  no size cap, so no transport limit (Linux `MAX_ARG_STRLEN`, Chrome's 32 KiB
+  process-singleton buffer, Windows `cmd.exe` 8 191 chars) applies. Planned
+  for `sdocs-dev@1.15.1` — once that ships this patch becomes unnecessary.
+  Until then the installer keeps it applied (a CLI update silently reverts it;
+  re-run `bin/sdoc-desktop install`).
+
+  **Manual fallback with an unpatched CLI**: launch `sdoc bridge file.md` in
+  the background, take the URL it prints and cut it at `&md=` (keeping
+  `bridge=`, `token=`, `file=`), then open that short URL with `xdg-open`.
+  In bridge mode the `md=` snapshot is progressive enhancement only — the
+  live document arrives over the bridge socket on connect.
+
 - `smalldocs-form-dual-theme.patch` targets the upstream SmallDocs source tree,
   not the npm CLI tarball (which deliberately omits `public/` and `test/`). It
   must be integrated upstream before packaging and is not applied locally.
